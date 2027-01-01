@@ -1,0 +1,121 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ApiError } from "../api/client";
+import { urlsApi } from "../api/urls.api";
+import type { ShortUrl } from "../types/api";
+import { toDatetimeLocalValue } from "../utils/format";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
+import { Modal } from "./ui/Modal";
+
+interface EditUrlModalProps {
+  url: ShortUrl | null;
+  onClose: () => void;
+  onUpdated: (updated: ShortUrl) => void;
+}
+
+export function EditUrlModal({ url, onClose, onUpdated }: EditUrlModalProps) {
+  const [originalUrl, setOriginalUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [isActive, setIsActive] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!url) return;
+    setOriginalUrl(url.originalUrl);
+    setTitle(url.title ?? "");
+    setExpiresAt(toDatetimeLocalValue(url.expiresAt));
+    setIsActive(url.isActive);
+    setError(null);
+  }, [url]);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!url) return;
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const response = await urlsApi.update(url.id, {
+        originalUrl: originalUrl.trim(),
+        title: title.trim() || null,
+        isActive,
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+      });
+      onUpdated(response.data);
+      onClose();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.getFirstFieldError() ?? err.message);
+      } else {
+        setError("Failed to update link. Please try again.");
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={Boolean(url)}
+      onClose={onClose}
+      title="Edit link"
+      subtitle={url?.shortUrl}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          id="edit-original-url"
+          label="Destination URL"
+          type="url"
+          required
+          value={originalUrl}
+          onChange={(e) => setOriginalUrl(e.target.value)}
+        />
+
+        <Input
+          id="edit-title"
+          label="Title"
+          placeholder="Optional label for your dashboard"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+
+        <Input
+          id="edit-expires-at"
+          label="Expiration date"
+          type="datetime-local"
+          value={expiresAt}
+          onChange={(e) => setExpiresAt(e.target.value)}
+          hint="Leave blank so this link never expires"
+        />
+
+        <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={isActive}
+            onChange={(e) => setIsActive(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span>Link is active and accepts redirects</span>
+        </label>
+
+        {error && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" isLoading={isSaving}>
+            Save changes
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
