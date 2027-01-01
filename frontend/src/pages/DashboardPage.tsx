@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Link2, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Link2, Search, X } from "lucide-react";
 import { ApiError } from "../api/client";
 import { urlsApi, type ListUrlsParams } from "../api/urls.api";
 import { AnalyticsModal } from "../components/AnalyticsModal";
@@ -241,19 +241,25 @@ export function DashboardPage() {
               )}
             </div>
 
-            <select
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value as NonNullable<ListUrlsParams["sort"]>);
-                setPage(1);
-              }}
-              aria-label="Sort links"
-              className="min-h-10 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink transition-colors hover:border-border-strong focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="most_clicked">Most clicked</option>
-            </select>
+            <div className="relative">
+              <select
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value as NonNullable<ListUrlsParams["sort"]>);
+                  setPage(1);
+                }}
+                aria-label="Sort links"
+                className="min-h-10 w-full appearance-none rounded-lg border border-border bg-surface py-2 pr-9 pl-3 text-sm text-ink transition-colors hover:border-border-strong focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none sm:w-auto"
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="most_clicked">Most clicked</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-subtle"
+                aria-hidden="true"
+              />
+            </div>
           </div>
         </div>
 
