@@ -50,7 +50,7 @@ export function EditUrlModal({ url, onClose, onUpdated }: EditUrlModalProps) {
       if (err instanceof ApiError) {
         setError(err.getFirstFieldError() ?? err.message);
       } else {
-        setError("Failed to update link. Please try again.");
+        setError("Could not save changes. Please try again.");
       }
     } finally {
       setIsSaving(false);
@@ -63,6 +63,7 @@ export function EditUrlModal({ url, onClose, onUpdated }: EditUrlModalProps) {
       onClose={onClose}
       title="Edit link"
       subtitle={url?.shortUrl}
+      monoSubtitle
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
@@ -71,7 +72,10 @@ export function EditUrlModal({ url, onClose, onUpdated }: EditUrlModalProps) {
           type="url"
           required
           value={originalUrl}
-          onChange={(e) => setOriginalUrl(e.target.value)}
+          onChange={(e) => {
+            setOriginalUrl(e.target.value);
+            if (error) setError(null);
+          }}
         />
 
         <Input
@@ -91,24 +95,27 @@ export function EditUrlModal({ url, onClose, onUpdated }: EditUrlModalProps) {
           hint="Leave blank so this link never expires"
         />
 
-        <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-sm text-slate-700">
+        <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg border border-border bg-canvas/50 px-3.5 py-2.5 text-sm text-ink transition-colors hover:border-border-strong">
           <input
             type="checkbox"
             checked={isActive}
             onChange={(e) => setIsActive(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 rounded border-border-strong accent-brand"
           />
           <span>Link is active and accepts redirects</span>
         </label>
 
         {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+          <div
+            role="alert"
+            className="rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
+          >
             {error}
           </div>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" isLoading={isSaving}>

@@ -3,7 +3,7 @@ export function formatNumber(value: number): string {
 }
 
 export function formatDate(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "Never";
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
@@ -35,6 +35,24 @@ export function formatShortDay(isoDate: string): string {
 export function truncateUrl(url: string, maxLength = 56): string {
   if (url.length <= maxLength) return url;
   return `${url.slice(0, maxLength)}…`;
+}
+
+export function extractDomain(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeAliasPreview(rawAlias: string): string {
+  return rawAlias
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, "");
 }
 
 export function toDatetimeLocalValue(iso: string | null): string {

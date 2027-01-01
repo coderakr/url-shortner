@@ -1,9 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
 import { ApiError } from "../api/client";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { useAuth } from "../context/AuthContext";
+
+const accountBenefits = [
+  "Pick custom aliases for clean, memorable short addresses",
+  "Generate downloadable PNG QR codes for print and slides",
+  "Track private click counts without storing raw visitor IPs",
+];
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -12,15 +19,17 @@ export function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    setPasswordError(null);
 
     if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setPasswordError("Use at least 8 characters.");
       return;
     }
 
@@ -32,7 +41,7 @@ export function RegisterPage() {
       if (err instanceof ApiError) {
         setError(err.getFirstFieldError() ?? err.message);
       } else {
-        setError("Unable to create account. Please try again.");
+        setError("Unable to create your account. Please try again.");
       }
     } finally {
       setIsSubmitting(false);
@@ -40,70 +49,107 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-16 sm:px-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Create account</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Start shortening, organizing, and tracking links in seconds.
-          </p>
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-16">
+      <div className="grid overflow-hidden rounded-2xl border border-border bg-surface lg:grid-cols-[1fr_1.05fr]">
+        <div className="hidden flex-col justify-between bg-ink p-9 text-white lg:flex">
+          <div>
+            <p className="text-sm font-medium text-emerald-300">Free account</p>
+            <h2 className="mt-3 text-2xl leading-snug font-semibold tracking-tight">
+              Manage every short link from a single quiet dashboard.
+            </h2>
+          </div>
+
+          <ul className="space-y-3.5 text-sm leading-relaxed text-white/80">
+            {accountBenefits.map((benefit) => (
+              <li key={benefit} className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span>{benefit}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            id="register-name"
-            label="Full name"
-            type="text"
-            autoComplete="name"
-            required
-            placeholder="Alex Rivera"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+        <div className="p-6 sm:p-9">
+          <div className="mb-7">
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">Create account</h1>
+            <p className="mt-1.5 text-sm text-ink-muted">
+              Set up your workspace to organize and inspect your short links.
+            </p>
+          </div>
 
-          <Input
-            id="register-email"
-            label="Email address"
-            type="email"
-            autoComplete="email"
-            required
-            placeholder="alex@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Input
+              id="register-name"
+              label="Full name"
+              type="text"
+              autoComplete="name"
+              required
+              placeholder="Alex Rivera"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError(null);
+              }}
+            />
 
-          <Input
-            id="register-password"
-            label="Password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            placeholder="At least 8 characters"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+            <Input
+              id="register-email"
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="alex@example.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError(null);
+              }}
+            />
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+            <Input
+              id="register-password"
+              label="Password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              placeholder="At least 8 characters"
+              hint="Minimum 8 characters"
+              error={passwordError}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (passwordError && e.target.value.length >= 8) {
+                  setPasswordError(null);
+                }
+                if (error) setError(null);
+              }}
+            />
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
+              >
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" size="lg" isLoading={isSubmitting} className="mt-2 w-full">
+              Create account
+            </Button>
+          </form>
+
+          <p className="mt-6 text-sm text-ink-muted">
+            Already have an account?{" "}
+            <Link
+              to="/login"
+              className="font-medium text-brand-strong underline decoration-brand/35 underline-offset-4 hover:decoration-brand"
             >
-              {error}
-            </div>
-          )}
-
-          <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
-            Create free account
-          </Button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Already have an account?{" "}
-          <Link to="/login" className="font-medium text-indigo-600 hover:underline">
-            Log in
-          </Link>
-        </p>
+              Sign in
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

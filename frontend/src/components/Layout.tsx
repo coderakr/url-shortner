@@ -1,7 +1,15 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Link2, LogOut } from "lucide-react";
+import { ArrowUpRight, LayoutDashboard, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "./ui/Button";
+
+export function BrandMark() {
+  return (
+    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
+      <ArrowUpRight className="h-4.5 w-4.5 stroke-[2.5]" aria-hidden="true" />
+    </span>
+  );
+}
 
 export function Layout() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -12,51 +20,85 @@ export function Layout() {
     navigate("/");
   };
 
+  const userInitial = user?.name?.trim().charAt(0).toUpperCase() || "U";
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5 font-semibold text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
-              <Link2 className="h-4 w-4" />
-            </span>
-            <span className="text-lg tracking-tight">SnapLink</span>
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Skip to main content
+      </a>
+
+      <header className="sticky top-0 z-30 border-b border-border bg-canvas/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2.5 rounded-lg text-ink transition-opacity hover:opacity-85"
+          >
+            <BrandMark />
+            <span className="text-[17px] font-semibold tracking-tight">SnapLink</span>
           </Link>
 
-          <nav className="flex items-center gap-2 sm:gap-3">
+          <nav aria-label="Primary" className="flex items-center gap-1.5 sm:gap-2.5">
             {isAuthenticated ? (
               <>
                 <NavLink
                   to="/dashboard"
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                       isActive
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        ? "bg-brand-soft text-brand-strong"
+                        : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
                     }`
                   }
                 >
-                  <LayoutDashboard className="h-4 w-4" />
-                  <span className="hidden sm:inline">Dashboard</span>
+                  <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">My links</span>
                 </NavLink>
-                <span className="hidden max-w-[140px] truncate text-sm text-slate-500 md:inline">
-                  {user?.name}
-                </span>
-                <Button variant="ghost" size="sm" onClick={handleLogout}>
-                  <LogOut className="h-4 w-4" />
-                  <span className="hidden sm:inline">Log out</span>
+
+                <span
+                  className="mx-1 hidden h-5 w-px bg-border sm:block"
+                  aria-hidden="true"
+                />
+
+                <div className="hidden items-center gap-2 md:flex">
+                  <span
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-subtle text-xs font-semibold text-ink"
+                    aria-hidden="true"
+                  >
+                    {userInitial}
+                  </span>
+                  <span className="max-w-[140px] truncate text-sm text-ink-muted">
+                    {user?.name}
+                  </span>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleLogout}
+                  aria-label="Sign out"
+                  className="min-h-9 px-2.5 sm:px-3"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sign out</span>
                 </Button>
               </>
             ) : (
               <>
                 <Link
                   to="/login"
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  className="inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
                 >
-                  Log in
+                  Sign in
                 </Link>
-                <Link to="/register">
-                  <Button size="sm">Get started</Button>
+                <Link
+                  to="/register"
+                  className="inline-flex min-h-9 items-center justify-center rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
+                >
+                  Create account
                 </Link>
               </>
             )}
@@ -64,14 +106,14 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <p>SnapLink — Built with PostgreSQL, Drizzle, Express, React, and Upstash Redis.</p>
-          <p>Fast redirects · Privacy-friendly analytics</p>
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-2 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6">
+          <p className="font-medium text-ink">SnapLink</p>
+          <p>Clean short links with expiry controls, QR codes, and private click counts.</p>
         </div>
       </footer>
     </div>

@@ -1,9 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
 import { ApiError } from "../api/client";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { useAuth } from "../context/AuthContext";
+
+const accountBenefits = [
+  "Edit destinations or pause any link without changing its address",
+  "Set automatic expiration dates for campaigns and temporary shares",
+  "See daily clicks, referrers, devices, and browsers in one place",
+];
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -28,7 +35,7 @@ export function LoginPage() {
       if (err instanceof ApiError) {
         setError(err.getFirstFieldError() ?? err.message);
       } else {
-        setError("Unable to sign in. Please try again.");
+        setError("Unable to sign in. Check your connection and try again.");
       }
     } finally {
       setIsSubmitting(false);
@@ -36,58 +43,87 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-16 sm:px-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Log in to manage your short links and view analytics.
-          </p>
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-16">
+      <div className="grid overflow-hidden rounded-2xl border border-border bg-surface lg:grid-cols-[1fr_1.05fr]">
+        <div className="hidden flex-col justify-between bg-ink p-9 text-white lg:flex">
+          <div>
+            <p className="text-sm font-medium text-emerald-300">SnapLink workspace</p>
+            <h2 className="mt-3 text-2xl leading-snug font-semibold tracking-tight">
+              Every link you share, kept editable and measurable.
+            </h2>
+          </div>
+
+          <ul className="space-y-3.5 text-sm leading-relaxed text-white/80">
+            {accountBenefits.map((benefit) => (
+              <li key={benefit} className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span>{benefit}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            id="login-email"
-            label="Email address"
-            type="email"
-            autoComplete="email"
-            required
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+        <div className="p-6 sm:p-9">
+          <div className="mb-7">
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">Sign in</h1>
+            <p className="mt-1.5 text-sm text-ink-muted">
+              Enter your email and password to open your dashboard.
+            </p>
+          </div>
 
-          <Input
-            id="login-password"
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            required
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Input
+              id="login-email"
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError(null);
+              }}
+            />
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+            <Input
+              id="login-password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              required
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError(null);
+              }}
+            />
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
+              >
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" size="lg" isLoading={isSubmitting} className="mt-2 w-full">
+              Sign in
+            </Button>
+          </form>
+
+          <p className="mt-6 text-sm text-ink-muted">
+            New to SnapLink?{" "}
+            <Link
+              to="/register"
+              className="font-medium text-brand-strong underline decoration-brand/35 underline-offset-4 hover:decoration-brand"
             >
-              {error}
-            </div>
-          )}
-
-          <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
-            Log in
-          </Button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Don&apos;t have an account?{" "}
-          <Link to="/register" className="font-medium text-indigo-600 hover:underline">
-            Create one
-          </Link>
-        </p>
+              Create an account
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

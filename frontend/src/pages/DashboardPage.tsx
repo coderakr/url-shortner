@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Link2, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Link2, Search, X } from "lucide-react";
 import { ApiError } from "../api/client";
 import { urlsApi, type ListUrlsParams } from "../api/urls.api";
 import { AnalyticsModal } from "../components/AnalyticsModal";
@@ -9,6 +9,7 @@ import { ShortenForm } from "../components/ShortenForm";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
 import { Spinner } from "../components/ui/Spinner";
+import { useToast } from "../components/ui/Toast";
 import { UrlCard } from "../components/UrlCard";
 import type { DashboardSummary, PaginationMeta, ShortUrl } from "../types/api";
 import { formatNumber } from "../utils/format";
@@ -20,7 +21,15 @@ const DEFAULT_SUMMARY: DashboardSummary = {
   avgClicksPerLink: 0,
 };
 
+const STATUS_TABS: Array<{ value: NonNullable<ListUrlsParams["status"]>; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Disabled" },
+  { value: "expired", label: "Expired" },
+];
+
 export function DashboardPage() {
+  const { showToast } = useToast();
   const [items, setItems] = useState<ShortUrl[]>([]);
   const [summary, setSummary] = useState<DashboardSummary>(DEFAULT_SUMMARY);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
@@ -29,8 +38,8 @@ export function DashboardPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<ListUrlsParams["status"]>("all");
-  const [sort, setSort] = useState<ListUrlsParams["sort"]>("newest");
+  const [status, setStatus] = useState<NonNullable<ListUrlsParams["status"]>>("all");
+  const [sort, setSort] = useState<NonNullable<ListUrlsParams["sort"]>>("newest");
   const [page, setPage] = useState(1);
 
   const [qrUrl, setQrUrl] = useState<ShortUrl | null>(null);
@@ -41,11 +50,11 @@ export function DashboardPage() {
 
   // Debounce search input so typing doesn't spam the API
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setSearch(searchInput);
       setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
+    }, 280);
+    return () => window.clearTimeout(timer);
   }, [searchInput]);
 
   const fetchUrls = useCallback(async () => {
@@ -66,7 +75,7 @@ export function DashboardPage() {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Failed to load your links.");
+        setError("Could not load your links. Please try again.");
       }
     } finally {
       setIsLoading(false);
@@ -83,109 +92,163 @@ export function DashboardPage() {
       setItems((prev) =>
         prev.map((item) => (item.id === url.id ? response.data : item))
       );
+      showToast(
+        response.data.isActive
+          ? `Resumed /${url.shortCode}`
+          : `Paused /${url.shortCode}`
+      );
       fetchUrls();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update link status.");
+      const message =
+        err instanceof ApiError ? err.message : "Could not update link status.";
+      showToast(message, "error");
     }
   };
 
   const handleConfirmDelete = async () => {
     if (!deletingUrl) return;
     setIsDeleting(true);
+    const removedCode = deletingUrl.shortCode;
     try {
       await urlsApi.remove(deletingUrl.id);
       setDeletingUrl(null);
+      showToast(`Deleted /${removedCode}`);
       fetchUrls();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete link.");
+      const message =
+        err instanceof ApiError ? err.message : "Could not delete link.";
+      showToast(message, "error");
     } finally {
       setIsDeleting(false);
     }
   };
 
+  const hasActiveFilters = Boolean(searchInput.trim()) || status !== "all";
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setStatus("all");
+    setPage(1);
+  };
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Your links</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Create, edit, filter, and inspect click performance for all your short URLs.
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
+          My links
+        </h1>
+        <p className="text-sm text-ink-muted">
+          Create short links, check click activity, and manage active destinations.
         </p>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Total links</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+      <section
+        aria-label="Summary metrics"
+        className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface lg:grid-cols-4"
+      >
+        <div className="border-r border-b border-border p-4 sm:px-5 lg:border-b-0">
+          <p className="text-xs font-medium text-ink-muted">Total links</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-ink">
             {formatNumber(summary.totalLinks)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Active links</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-600">
+        <div className="border-b border-border p-4 sm:px-5 lg:border-r lg:border-b-0">
+          <p className="text-xs font-medium text-ink-muted">Active</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-success">
             {formatNumber(summary.activeLinks)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Total clicks</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-indigo-600">
+        <div className="border-r border-border p-4 sm:px-5">
+          <p className="text-xs font-medium text-ink-muted">Total clicks</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-brand-strong">
             {formatNumber(summary.totalClicks)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Avg clicks / link</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+        <div className="p-4 sm:px-5">
+          <p className="text-xs font-medium text-ink-muted">Average clicks per link</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-ink">
             {summary.avgClicksPerLink}
           </p>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Create a new short link</h2>
+      <section aria-label="Create a new short link" className="space-y-2.5">
+        <h2 className="text-sm font-semibold text-ink">New short link</h2>
         <ShortenForm
-          onCreated={() => {
+          compact
+          onCreated={(created) => {
             setPage(1);
+            showToast(`Created /${created.shortCode}`);
             fetchUrls();
           }}
         />
       </section>
 
-      <section className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by alias, title, or URL…"
-              className="block w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
-            />
+      <section aria-label="Saved links" className="space-y-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div
+            role="group"
+            aria-label="Filter links by status"
+            className="inline-flex w-full overflow-x-auto rounded-lg border border-border bg-surface-subtle p-1 sm:w-auto"
+          >
+            {STATUS_TABS.map((tab) => {
+              const isSelected = status === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setStatus(tab.value);
+                    setPage(1);
+                  }}
+                  className={`min-h-8 flex-1 rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors sm:flex-none ${
+                    isSelected
+                      ? "bg-surface text-ink shadow-2xs"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2">
-            <select
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value as ListUrlsParams["status"]);
-                setPage(1);
-              }}
-              aria-label="Filter by status"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
-            >
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Disabled</option>
-              <option value="expired">Expired</option>
-            </select>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-subtle"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Filter by alias, title, or URL"
+                aria-label="Filter links by alias, title, or URL"
+                className="min-h-10 w-full rounded-lg border border-border bg-surface py-2 pr-9 pl-9 text-sm text-ink placeholder:text-ink-subtle transition-colors hover:border-border-strong focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-ink-subtle hover:bg-surface-subtle hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
             <select
               value={sort}
               onChange={(e) => {
-                setSort(e.target.value as ListUrlsParams["sort"]);
+                setSort(e.target.value as NonNullable<ListUrlsParams["sort"]>);
                 setPage(1);
               }}
               aria-label="Sort links"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+              className="min-h-10 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink transition-colors hover:border-border-strong focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
             >
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
@@ -195,27 +258,42 @@ export function DashboardPage() {
         </div>
 
         {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger"
+          >
+            <span>{error}</span>
+            <Button variant="secondary" size="sm" onClick={fetchUrls}>
+              Retry
+            </Button>
           </div>
         )}
 
         {isLoading ? (
-          <Spinner label="Loading your links…" />
+          <div className="rounded-xl border border-border bg-surface">
+            <Spinner label="Loading your links…" />
+          </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-              <Link2 className="h-6 w-6" />
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface px-6 py-16 text-center">
+            <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-ink-muted">
+              <Link2 className="h-5 w-5" aria-hidden="true" />
             </span>
-            <p className="text-sm font-medium text-slate-900">No links found</p>
-            <p className="mt-1 text-xs text-slate-500">
-              {search || status !== "all"
-                ? "Try clearing your search or status filter."
-                : "Shorten your first URL above to get started."}
+            <p className="text-sm font-semibold text-ink">
+              {hasActiveFilters ? "No matching links" : "No links yet"}
             </p>
+            <p className="mt-1 max-w-xs text-sm text-ink-muted">
+              {hasActiveFilters
+                ? "Adjust your search query or switch the status filter to see more links."
+                : "Paste a destination URL above to create your first short link."}
+            </p>
+            {hasActiveFilters && (
+              <Button variant="secondary" size="sm" onClick={clearFilters} className="mt-4">
+                Clear filters
+              </Button>
+            )}
           </div>
         ) : (
-          <div className="space-y-3">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
             {items.map((url) => (
               <UrlCard
                 key={url.id}
@@ -227,13 +305,16 @@ export function DashboardPage() {
                 onDelete={setDeletingUrl}
               />
             ))}
-          </div>
+          </ul>
         )}
 
         {pagination && pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between pt-2">
-            <p className="text-xs text-slate-500">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} links)
+          <nav
+            aria-label="Pagination"
+            className="flex flex-col items-center justify-between gap-3 pt-1 sm:flex-row"
+          >
+            <p className="text-xs text-ink-muted tabular-nums">
+              Page {pagination.page} of {pagination.totalPages} ({formatNumber(pagination.total)} links)
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -242,7 +323,7 @@ export function DashboardPage() {
                 disabled={!pagination.hasPrevPage}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
               </Button>
               <Button
@@ -252,10 +333,10 @@ export function DashboardPage() {
                 onClick={() => setPage((p) => p + 1)}
               >
                 Next
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
-          </div>
+          </nav>
         )}
       </section>
 
@@ -264,7 +345,10 @@ export function DashboardPage() {
       <EditUrlModal
         url={editingUrl}
         onClose={() => setEditingUrl(null)}
-        onUpdated={() => fetchUrls()}
+        onUpdated={(updated) => {
+          showToast(`Saved /${updated.shortCode}`);
+          fetchUrls();
+        }}
       />
 
       <Modal
@@ -273,10 +357,12 @@ export function DashboardPage() {
         title="Delete short link?"
         maxWidthClass="max-w-md"
       >
-        <p className="text-sm text-slate-600">
-          This will permanently delete{" "}
-          <span className="font-semibold text-slate-900">/{deletingUrl?.shortCode}</span>{" "}
-          and all associated click analytics. This action cannot be undone.
+        <p className="text-sm leading-relaxed text-ink-muted">
+          Deleting{" "}
+          <span className="font-mono font-semibold text-ink">
+            /{deletingUrl?.shortCode}
+          </span>{" "}
+          permanently removes the redirect and its click history. This cannot be undone.
         </p>
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setDeletingUrl(null)}>
